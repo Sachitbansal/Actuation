@@ -9,6 +9,4 @@ class RankingEntry(BaseModel):
 
 
 class RankingEntryAdmin(RankingEntry):
-    physics: float
-    chemistry: float
-    mathematics: float
+    subjects: dict[str, float]

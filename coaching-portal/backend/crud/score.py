@@ -1,5 +1,5 @@
 import os
-from sqlalchemy import case, select, func
+from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 from models import StudentExamScore, Student, Exam
 from schemas.score import ScoreCreate
@@ -89,35 +89,28 @@ async def get_ranking_for_exam(
         select(
             Student.id.label("student_id"),
             Student.name,
-            func.sum(StudentExamScore.net_marks).label("total"),
-            func.sum(
-                case((StudentExamScore.subject == "PHYSICS", StudentExamScore.net_marks), else_=0)
-            ).label("physics"),
-            func.sum(
-                case((StudentExamScore.subject == "CHEMISTRY", StudentExamScore.net_marks), else_=0)
-            ).label("chemistry"),
-            func.sum(
-                case((StudentExamScore.subject == "MATHEMATICS", StudentExamScore.net_marks), else_=0)
-            ).label("mathematics"),
+            StudentExamScore.subject,
+            StudentExamScore.net_marks,
         )
         .join(StudentExamScore, Student.id == StudentExamScore.student_id)
         .where(StudentExamScore.exam_id == exam_id, Student.deleted_at.is_(None))
-        .group_by(Student.id, Student.name)
-        .order_by(func.sum(StudentExamScore.net_marks).desc())
     )
     if grade is not None:
         q = q.where(Student.grade == grade)
     result = await db.execute(q)
     rows = result.mappings().all()
-    ranked = []
-    for i, row in enumerate(rows, start=1):
-        ranked.append({
-            "rank": i,
-            "student_id": row["student_id"],
-            "name": row["name"],
-            "total": float(row["total"] or 0),
-            "physics": float(row["physics"] or 0),
-            "chemistry": float(row["chemistry"] or 0),
-            "mathematics": float(row["mathematics"] or 0),
-        })
+
+    students: dict[int, dict] = {}
+    for row in rows:
+        sid = row["student_id"]
+        entry = students.setdefault(
+            sid, {"student_id": sid, "name": row["name"], "total": 0.0, "subjects": {}}
+        )
+        net = float(row["net_marks"] or 0)
+        entry["total"] += net
+        entry["subjects"][row["subject"]] = entry["subjects"].get(row["subject"], 0.0) + net
+
+    ranked = sorted(students.values(), key=lambda e: e["total"], reverse=True)
+    for i, entry in enumerate(ranked, start=1):
+        entry["rank"] = i
     return ranked

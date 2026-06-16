@@ -3,24 +3,26 @@ import { Link } from 'react-router-dom'
 import { Search, X } from 'lucide-react'
 import Navbar from '../../components/Navbar'
 import { useStudents, useCreateStudent } from '../../hooks/useAdmin'
-import type { Student } from '../../types'
-
-const GRADES = [8, 9, 10, 11, 12]
+import { useTeachers } from '../../hooks/useSuperAdmin'
+import { useAuth } from '../../contexts/AuthContext'
+import { GRADES, GRADE_LABEL, type Student } from '../../types'
 
 interface AddStudentForm {
   name: string
   grade: number
-  username: string
-  password: string
+  teacher_id: number | null
 }
 
 export default function AdminDashboard() {
+  const { role } = useAuth()
+  const isSuperAdmin = role === 'super_admin'
   const [activeGrade, setActiveGrade] = useState<number | undefined>(undefined)
   const [search, setSearch] = useState('')
   const { data: students = [], isLoading } = useStudents(activeGrade, search || undefined)
+  const { data: teachers = [] } = useTeachers()
   const createMutation = useCreateStudent()
   const [showForm, setShowForm] = useState(false)
-  const [form, setForm] = useState<AddStudentForm>({ name: '', grade: 11, username: '', password: '' })
+  const [form, setForm] = useState<AddStudentForm>({ name: '', grade: 11, teacher_id: null })
   const [formError, setFormError] = useState('')
 
   const grouped = GRADES.reduce<Record<number, Student[]>>((acc, g) => {
@@ -34,9 +36,9 @@ export default function AdminDashboard() {
     try {
       await createMutation.mutateAsync(form)
       setShowForm(false)
-      setForm({ name: '', grade: 11, username: '', password: '' })
+      setForm({ name: '', grade: 11, teacher_id: null })
     } catch {
-      setFormError('Failed to create student. Username may already exist.')
+      setFormError('Failed to create student.')
     }
   }
 
@@ -50,9 +52,11 @@ export default function AdminDashboard() {
             <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Students</h1>
             <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">{students.length} enrolled</p>
           </div>
-          <button onClick={() => setShowForm(true)} className="btn-primary">
-            + Add Student
-          </button>
+          {isSuperAdmin && (
+            <button onClick={() => setShowForm(true)} className="btn-primary">
+              + Add Student
+            </button>
+          )}
         </div>
 
         {/* Search + grade tabs */}
@@ -81,7 +85,7 @@ export default function AdminDashboard() {
           {GRADES.map(g => (
             <button key={g} onClick={() => setActiveGrade(g)}
               className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors ${activeGrade === g ? 'tab-active' : 'tab-inactive'}`}>
-              Grade {g}
+              {GRADE_LABEL[g]}
             </button>
           ))}
         </div>
@@ -98,12 +102,12 @@ export default function AdminDashboard() {
                 <div className="w-12 h-12 rounded-2xl bg-gray-100 dark:bg-gray-800 flex items-center justify-center mx-auto mb-3 text-gray-400"><Search size={22} /></div>
                 <p className="text-gray-500 dark:text-gray-400">No students found for "{search}"</p>
               </div>
-            : <StudentGrid students={students} showGrade />
+            : <StudentGrid students={students} />
         ) : activeGrade === undefined ? (
           GRADES.map(g => grouped[g].length > 0 && (
             <div key={g} className="mb-8">
               <div className="flex items-center gap-2 mb-3">
-                <h2 className="font-semibold text-gray-700 dark:text-gray-300">Grade {g}</h2>
+                <h2 className="font-semibold text-gray-700 dark:text-gray-300">{GRADE_LABEL[g]}</h2>
                 <span className="text-xs bg-brand-100 dark:bg-brand-950/40 text-brand-600 dark:text-brand-400 px-2 py-0.5 rounded-full font-medium">
                   {grouped[g].length}
                 </span>
@@ -114,7 +118,7 @@ export default function AdminDashboard() {
         ) : (
           <>
             {grouped[activeGrade].length === 0
-              ? <p className="text-gray-400 text-sm text-center py-12">No students in Grade {activeGrade}.</p>
+              ? <p className="text-gray-400 text-sm text-center py-12">No students in {GRADE_LABEL[activeGrade]}.</p>
               : <StudentGrid students={grouped[activeGrade]} />
             }
           </>
@@ -137,20 +141,16 @@ export default function AdminDashboard() {
                 <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1.5">Grade</label>
                 <select value={form.grade} onChange={e => setForm({ ...form, grade: Number(e.target.value) })}
                   className="input">
-                  {GRADES.map(g => <option key={g} value={g}>Grade {g}</option>)}
+                  {GRADES.map(g => <option key={g} value={g}>{GRADE_LABEL[g]}</option>)}
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1.5">Username</label>
-                <input placeholder="Login username" required value={form.username}
-                  onChange={e => setForm({ ...form, username: e.target.value })}
-                  className="input" />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1.5">Password</label>
-                <input type="password" placeholder="Password" required value={form.password}
-                  onChange={e => setForm({ ...form, password: e.target.value })}
-                  className="input" />
+                <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1.5">Teacher (optional)</label>
+                <select value={form.teacher_id ?? ''} onChange={e => setForm({ ...form, teacher_id: e.target.value ? Number(e.target.value) : null })}
+                  className="input">
+                  <option value="">— None —</option>
+                  {teachers.map(t => <option key={t.id} value={t.id}>{t.name} ({t.subject})</option>)}
+                </select>
               </div>
               {formError && (
                 <div className="bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800 rounded-xl p-3">
@@ -173,7 +173,7 @@ export default function AdminDashboard() {
   )
 }
 
-function StudentGrid({ students, showGrade }: { students: Student[]; showGrade?: boolean }) {
+function StudentGrid({ students }: { students: Student[] }) {
   if (!students.length) return <p className="text-gray-400 text-sm">No students.</p>
   return (
     <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
@@ -186,7 +186,7 @@ function StudentGrid({ students, showGrade }: { students: Student[]; showGrade?:
           <p className="font-semibold text-gray-900 dark:text-white truncate text-sm group-hover:text-brand-600 dark:group-hover:text-brand-400 transition-colors">
             {s.name}
           </p>
-          <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Grade {s.grade}</p>
+          <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">{GRADE_LABEL[s.grade] ?? `Grade ${s.grade}`} • #{s.id}</p>
         </Link>
       ))}
     </div>

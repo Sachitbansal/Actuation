@@ -3,9 +3,15 @@ import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend } fro
 import { Trophy } from 'lucide-react'
 import Navbar from '../../components/Navbar'
 import { useExams, useAdminRankings } from '../../hooks/useAdmin'
-import type { RankingEntryAdmin } from '../../types'
+import { CATEGORY_LABEL, GRADE_LABEL, GRADES, SUBJECT_LABEL, type Subject } from '../../types'
 
-const GRADES = [8, 9, 10, 11, 12]
+const SUBJECT_COLORS: Record<string, string> = {
+  PHYSICS: '#6366f1',
+  CHEMISTRY: '#06b6d4',
+  MATHEMATICS: '#f59e0b',
+  BIOLOGY: '#10b981',
+  SCIENCE: '#8b5cf6',
+}
 
 export default function AdminRankings() {
   const [selectedExam, setSelectedExam] = useState<number>(0)
@@ -13,16 +19,20 @@ export default function AdminRankings() {
   const { data: exams = [] } = useExams()
   const { data: rankings = [], isLoading } = useAdminRankings(selectedExam, selectedGrade)
 
+  const exam = exams.find(e => e.id === selectedExam)
+  const subjects: Subject[] = exam ? exam.subjects.map(s => s.subject) : []
+
   const chartData = rankings.slice(0, 15).map(r => ({
     name: r.name.split(' ')[0],
-    Phy: r.physics,
-    Chem: r.chemistry,
-    Math: r.mathematics,
+    ...Object.fromEntries(subjects.map(s => [SUBJECT_LABEL[s], r.subjects[s] ?? 0])),
   }))
 
-  const avg = (key: keyof RankingEntryAdmin) =>
+  const avgTotal = rankings.length
+    ? (rankings.reduce((s, r) => s + r.total, 0) / rankings.length).toFixed(1)
+    : '—'
+  const avgSubject = (s: Subject) =>
     rankings.length
-      ? (rankings.reduce((s, r) => s + (r[key] as number), 0) / rankings.length).toFixed(1)
+      ? (rankings.reduce((sum, r) => sum + (r.subjects[s] ?? 0), 0) / rankings.length).toFixed(1)
       : '—'
 
   const rankColors = [
@@ -42,7 +52,7 @@ export default function AdminRankings() {
           <select value={selectedExam} onChange={e => setSelectedExam(Number(e.target.value))}
             className="input w-full">
             <option value={0}>Select Exam</option>
-            {exams.map(ex => <option key={ex.id} value={ex.id}>{ex.title} ({ex.category})</option>)}
+            {exams.map(ex => <option key={ex.id} value={ex.id}>{ex.title} ({CATEGORY_LABEL[ex.category]})</option>)}
           </select>
           <div className="flex flex-wrap gap-1.5">
             <button onClick={() => setSelectedGrade(undefined)}
@@ -52,7 +62,7 @@ export default function AdminRankings() {
             {GRADES.map(g => (
               <button key={g} onClick={() => setSelectedGrade(g)}
                 className={`px-3 py-1 rounded-full text-xs font-medium transition-colors ${selectedGrade === g ? 'tab-active' : 'tab-inactive'}`}>
-                G{g}
+                {GRADE_LABEL[g]}
               </button>
             ))}
           </div>
@@ -81,9 +91,9 @@ export default function AdminRankings() {
                     <p className="font-bold text-gray-900 dark:text-white text-xs sm:text-sm leading-tight line-clamp-2">{r.name}</p>
                     <p className="text-lg sm:text-xl font-black text-brand-500 mt-1">{r.total.toFixed(1)}</p>
                     <div className="hidden sm:flex justify-center gap-2 mt-1.5">
-                      <span className="text-xs text-indigo-500">{r.physics.toFixed(0)}</span>
-                      <span className="text-xs text-cyan-500">{r.chemistry.toFixed(0)}</span>
-                      <span className="text-xs text-amber-500">{r.mathematics.toFixed(0)}</span>
+                      {subjects.map(s => (
+                        <span key={s} className="text-xs" style={{ color: SUBJECT_COLORS[s] }}>{(r.subjects[s] ?? 0).toFixed(0)}</span>
+                      ))}
                     </div>
                   </div>
                 ))}
@@ -99,9 +109,9 @@ export default function AdminRankings() {
                   <YAxis tick={{ fontSize: 10, fill: 'currentColor' }} />
                   <Tooltip contentStyle={{ borderRadius: 12, border: '1px solid #e5e7eb' }} />
                   <Legend wrapperStyle={{ fontSize: 11 }} />
-                  <Bar dataKey="Phy" fill="#6366f1" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="Chem" fill="#06b6d4" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="Math" fill="#f59e0b" radius={[4, 4, 0, 0]} />
+                  {subjects.map(s => (
+                    <Bar key={s} dataKey={SUBJECT_LABEL[s]} fill={SUBJECT_COLORS[s]} radius={[4, 4, 0, 0]} />
+                  ))}
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -114,9 +124,11 @@ export default function AdminRankings() {
                     <tr className="bg-gray-50 dark:bg-gray-800/50 border-b border-gray-100 dark:border-gray-800">
                       <th className="text-left px-3 sm:px-4 py-3 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide">Rank</th>
                       <th className="text-left px-3 sm:px-4 py-3 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide">Name</th>
-                      <th className="text-left px-3 sm:px-4 py-3 text-xs font-semibold text-indigo-400 uppercase tracking-wide">Phy</th>
-                      <th className="text-left px-3 sm:px-4 py-3 text-xs font-semibold text-cyan-400 uppercase tracking-wide">Chem</th>
-                      <th className="text-left px-3 sm:px-4 py-3 text-xs font-semibold text-amber-400 uppercase tracking-wide">Math</th>
+                      {subjects.map(s => (
+                        <th key={s} className="text-left px-3 sm:px-4 py-3 text-xs font-semibold uppercase tracking-wide" style={{ color: SUBJECT_COLORS[s] }}>
+                          {SUBJECT_LABEL[s]}
+                        </th>
+                      ))}
                       <th className="text-left px-3 sm:px-4 py-3 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide">Total</th>
                     </tr>
                   </thead>
@@ -125,18 +137,20 @@ export default function AdminRankings() {
                       <tr key={r.student_id} className="border-t border-gray-100 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-800/40">
                         <td className="px-3 sm:px-4 py-3 font-black text-brand-500">#{r.rank}</td>
                         <td className="px-3 sm:px-4 py-3 font-semibold text-gray-900 dark:text-white">{r.name}</td>
-                        <td className="px-3 sm:px-4 py-3 text-indigo-500 font-medium">{r.physics.toFixed(1)}</td>
-                        <td className="px-3 sm:px-4 py-3 text-cyan-500 font-medium">{r.chemistry.toFixed(1)}</td>
-                        <td className="px-3 sm:px-4 py-3 text-amber-500 font-medium">{r.mathematics.toFixed(1)}</td>
+                        {subjects.map(s => (
+                          <td key={s} className="px-3 sm:px-4 py-3 font-medium" style={{ color: SUBJECT_COLORS[s] }}>
+                            {(r.subjects[s] ?? 0).toFixed(1)}
+                          </td>
+                        ))}
                         <td className="px-3 sm:px-4 py-3 font-bold text-gray-900 dark:text-white">{r.total.toFixed(1)}</td>
                       </tr>
                     ))}
                     <tr className="border-t-2 border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/30">
                       <td className="px-3 sm:px-4 py-3 text-xs text-gray-500 dark:text-gray-400 font-semibold" colSpan={2}>Avg</td>
-                      <td className="px-3 sm:px-4 py-3 text-xs text-indigo-500 font-semibold">{avg('physics')}</td>
-                      <td className="px-3 sm:px-4 py-3 text-xs text-cyan-500 font-semibold">{avg('chemistry')}</td>
-                      <td className="px-3 sm:px-4 py-3 text-xs text-amber-500 font-semibold">{avg('mathematics')}</td>
-                      <td className="px-3 sm:px-4 py-3 text-xs font-semibold text-gray-700 dark:text-gray-300">{avg('total')}</td>
+                      {subjects.map(s => (
+                        <td key={s} className="px-3 sm:px-4 py-3 text-xs font-semibold" style={{ color: SUBJECT_COLORS[s] }}>{avgSubject(s)}</td>
+                      ))}
+                      <td className="px-3 sm:px-4 py-3 text-xs font-semibold text-gray-700 dark:text-gray-300">{avgTotal}</td>
                     </tr>
                   </tbody>
                 </table>

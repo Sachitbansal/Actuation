@@ -1,21 +1,16 @@
-import uuid
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 from models import Student
 from schemas.student import StudentCreate, StudentUpdate
 
 
 async def get_student(db: AsyncSession, student_id: int) -> Student | None:
     result = await db.execute(
-        select(Student).where(Student.id == student_id, Student.deleted_at.is_(None))
-    )
-    return result.scalar_one_or_none()
-
-
-async def get_student_by_share_token(db: AsyncSession, token: uuid.UUID) -> Student | None:
-    result = await db.execute(
-        select(Student).where(Student.share_token == token, Student.deleted_at.is_(None))
+        select(Student)
+        .options(selectinload(Student.teacher))
+        .where(Student.id == student_id, Student.deleted_at.is_(None))
     )
     return result.scalar_one_or_none()
 
@@ -23,7 +18,7 @@ async def get_student_by_share_token(db: AsyncSession, token: uuid.UUID) -> Stud
 async def get_students(
     db: AsyncSession, grade: int | None = None, search: str | None = None
 ) -> list[Student]:
-    q = select(Student).where(Student.deleted_at.is_(None))
+    q = select(Student).options(selectinload(Student.teacher)).where(Student.deleted_at.is_(None))
     if grade is not None:
         q = q.where(Student.grade == grade)
     if search:
@@ -33,12 +28,11 @@ async def get_students(
 
 
 async def create_student(db: AsyncSession, data: StudentCreate) -> Student:
-    from datetime import date
     student = Student(
         name=data.name,
         grade=data.grade,
         enrollment_date=data.enrollment_date or date.today(),
-        share_token=uuid.uuid4(),
+        teacher_id=data.teacher_id,
     )
     db.add(student)
     await db.flush()
@@ -50,6 +44,8 @@ async def update_student(db: AsyncSession, student: Student, data: StudentUpdate
         student.name = data.name
     if data.grade is not None:
         student.grade = data.grade
+    if data.teacher_id is not None:
+        student.teacher_id = data.teacher_id
     await db.flush()
     return student
 

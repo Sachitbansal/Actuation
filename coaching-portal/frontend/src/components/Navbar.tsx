@@ -17,18 +17,15 @@ export default function Navbar() {
     { to: '/admin/dashboard', label: 'Students' },
     { to: '/admin/exams', label: 'Exams' },
     { to: '/admin/rankings', label: 'Rankings' },
+    ...(role === 'super_admin' ? [{ to: '/super-admin/teachers', label: 'Teachers' }] : []),
   ]
-  const studentLinks = [
-    { to: '/student/dashboard', label: 'Dashboard' },
-    { to: '/student/rankings', label: 'Rankings' },
-  ]
-  const links = role === 'admin' ? adminLinks : role === 'student' ? studentLinks : []
+  const links = role === 'admin' || role === 'super_admin' ? adminLinks : []
 
   return (
     <nav className="sticky top-0 z-40 bg-white/90 dark:bg-gray-950/90 backdrop-blur-md border-b border-gray-200 dark:border-gray-800">
       <div className="max-w-6xl mx-auto px-4 h-14 flex items-center justify-between">
         <Link
-          to={role === 'admin' ? '/admin/dashboard' : role === 'student' ? '/student/dashboard' : '/login'}
+          to={role === 'admin' || role === 'super_admin' ? '/admin/dashboard' : '/login'}
           className="flex items-center gap-2 font-bold text-lg shrink-0"
           onClick={() => setMenuOpen(false)}
         >

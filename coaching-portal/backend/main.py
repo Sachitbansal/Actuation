@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from routers import auth, admin, student, share
+from routers import auth, admin, super_admin, public
 
 app = FastAPI(title="Coaching Portal API", version="1.0.0")
 
@@ -15,8 +15,8 @@ app.add_middleware(
 
 app.include_router(auth.router, prefix="/api/v1")
 app.include_router(admin.router, prefix="/api/v1")
-app.include_router(student.router, prefix="/api/v1")
-app.include_router(share.router, prefix="/api/v1")
+app.include_router(super_admin.router, prefix="/api/v1")
+app.include_router(public.router, prefix="/api/v1")
 
 
 @app.get("/health")

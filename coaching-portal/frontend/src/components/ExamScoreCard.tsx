@@ -11,18 +11,24 @@ const SUBJECT_COLORS: Record<string, string> = {
   PHYSICS: 'text-indigo-500 dark:text-indigo-400',
   CHEMISTRY: 'text-cyan-500 dark:text-cyan-400',
   MATHEMATICS: 'text-amber-500 dark:text-amber-400',
+  BIOLOGY: 'text-emerald-500 dark:text-emerald-400',
+  SCIENCE: 'text-violet-500 dark:text-violet-400',
 }
 
 const SUBJECT_BG: Record<string, string> = {
   PHYSICS: 'bg-indigo-50 dark:bg-indigo-950/30 border-indigo-100 dark:border-indigo-900',
   CHEMISTRY: 'bg-cyan-50 dark:bg-cyan-950/30 border-cyan-100 dark:border-cyan-900',
   MATHEMATICS: 'bg-amber-50 dark:bg-amber-950/30 border-amber-100 dark:border-amber-900',
+  BIOLOGY: 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-100 dark:border-emerald-900',
+  SCIENCE: 'bg-violet-50 dark:bg-violet-950/30 border-violet-100 dark:border-violet-900',
 }
 
 const SUBJECT_LABELS: Record<string, string> = {
   PHYSICS: 'Physics',
   CHEMISTRY: 'Chemistry',
   MATHEMATICS: 'Maths',
+  BIOLOGY: 'Biology',
+  SCIENCE: 'Science',
 }
 
 export default function ExamScoreCard({ group, showEditButton, onEdit }: Props) {
@@ -53,13 +59,15 @@ export default function ExamScoreCard({ group, showEditButton, onEdit }: Props) 
           )}
         </div>
       </div>
-      <div className={`grid gap-2 ${group.scores.length === 1 ? 'grid-cols-1' : group.scores.length === 2 ? 'grid-cols-2' : 'grid-cols-3'}`}>
+      <div className={`grid gap-2 ${group.scores.length <= 1 ? 'grid-cols-1' : group.scores.length === 2 ? 'grid-cols-2' : 'grid-cols-3'}`}>
         {group.scores.map(s => (
           <div key={s.subject} className={`rounded-xl p-2.5 sm:p-3 border ${SUBJECT_BG[s.subject]}`}>
             <p className={`text-xs font-semibold mb-1 ${SUBJECT_COLORS[s.subject]}`}>
               {SUBJECT_LABELS[s.subject]}
             </p>
-            <p className="text-base sm:text-lg font-bold text-gray-900 dark:text-white">{s.net_marks.toFixed(1)}</p>
+            <p className="text-base sm:text-lg font-bold text-gray-900 dark:text-white">
+              {s.net_marks.toFixed(1)}{s.max_marks != null && <span className="text-xs font-normal text-gray-400 dark:text-gray-500"> / {s.max_marks}</span>}
+            </p>
             <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5">+{s.positive_marks} / -{s.negative_marks}</p>
           </div>
         ))}

@@ -1,7 +1,7 @@
 import { useState, useMemo } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts'
-import { BarChart2, PenLine, Trophy, FileText, Check, X, ChevronRight } from 'lucide-react'
+import { BarChart2, PenLine, Trophy, FileText, Check, X } from 'lucide-react'
 import Navbar from '../../components/Navbar'
 import ConfirmDialog from '../../components/ConfirmDialog'
 import {
@@ -9,7 +9,7 @@ import {
   useAddExamScoresBulk, useDeleteStudentScores, useDeleteExam,
 } from '../../hooks/useAdmin'
 import type { Student, Subject, StudentExamResult } from '../../types'
-import { SUBJECT_LABEL, SUBJECT_LIST, CATEGORY_LABEL } from '../../types'
+import { SUBJECT_LABEL, CATEGORY_LABEL, GRADE_LABEL } from '../../types'
 
 interface SubjectEntry { positive_marks: number; negative_marks: number }
 type SubjectMap = Record<string, SubjectEntry>
@@ -18,6 +18,8 @@ const SUBJECT_COLORS: Record<string, string> = {
   PHYSICS: '#6366f1',
   CHEMISTRY: '#06b6d4',
   MATHEMATICS: '#f59e0b',
+  BIOLOGY: '#10b981',
+  SCIENCE: '#8b5cf6',
 }
 
 function StatCard({ label, value, sub }: { label: string; value: string; sub?: string }) {
@@ -46,6 +48,10 @@ function computeStats(results: StudentExamResult[], subjects: Subject[]) {
   return { classAvg, topScore, subjectStats, top5, total: results.length }
 }
 
+const placeholderStudent = (id: number, name: string, grade: number): Student => ({
+  id, name, grade, enrollment_date: '', teacher_id: null, teacher_name: null,
+})
+
 export default function ExamDetail() {
   const { id } = useParams<{ id: string }>()
   const examId = Number(id)
@@ -71,7 +77,11 @@ export default function ExamDetail() {
 
   const isCBSE = exam?.category === 'CBSE'
   const examSubjects = useMemo(
-    () => exam ? exam.subjects.split(',').filter(Boolean) as Subject[] : SUBJECT_LIST,
+    () => exam ? exam.subjects.map(s => s.subject) : [],
+    [exam]
+  )
+  const maxMarksBySubject = useMemo(
+    () => exam ? Object.fromEntries(exam.subjects.map(s => [s.subject, s.max_marks])) as Record<string, number | null> : {},
     [exam]
   )
   const stats = useMemo(() => computeStats(results, examSubjects), [results, examSubjects])
@@ -91,17 +101,14 @@ export default function ExamDetail() {
     setActiveTab('entry')
   }
 
-  const isJeeMain = exam?.category === 'JEE_MAIN'
-
   const handleSave = async () => {
     if (!selectedStudent) return
     setSaveError('')
-    if (isJeeMain) {
-      for (const s of examSubjects) {
-        if ((marks[s]?.positive_marks ?? 0) > 100) {
-          setSaveError(`${SUBJECT_LABEL[s]}: positive marks cannot exceed 100 for JEE Main`)
-          return
-        }
+    for (const s of examSubjects) {
+      const max = maxMarksBySubject[s]
+      if (max != null && (marks[s]?.positive_marks ?? 0) > max) {
+        setSaveError(`${SUBJECT_LABEL[s]}: positive marks cannot exceed ${max}`)
+        return
       }
     }
     try {
@@ -125,6 +132,7 @@ export default function ExamDetail() {
     CBSE: 'bg-green-100 dark:bg-green-950/40 text-green-700 dark:text-green-400',
     JEE_MAIN: 'bg-blue-100 dark:bg-blue-950/40 text-blue-700 dark:text-blue-400',
     JEE_ADV: 'bg-purple-100 dark:bg-purple-950/40 text-purple-700 dark:text-purple-400',
+    NEET: 'bg-rose-100 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400',
   }
 
   if (loadingExam) return <div className="min-h-screen"><Navbar /><p className="p-8 text-gray-400">Loading…</p></div>
@@ -144,13 +152,14 @@ export default function ExamDetail() {
                   {CATEGORY_LABEL[exam.category]}
                 </span>
                 <span className="text-xs bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 px-2.5 py-1 rounded-full">
-                  Grade {exam.grade}
+                  {GRADE_LABEL[exam.grade] ?? `Grade ${exam.grade}`}
                 </span>
               </div>
               <h1 className="text-xl font-bold text-gray-900 dark:text-white">{exam.title}</h1>
               <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
                 {new Date(exam.exam_date).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' })}
-                {isCBSE && ` • ${exam.subjects.split(',').map(s => s.charAt(0) + s.slice(1).toLowerCase()).join(', ')}`}
+                {' • '}{exam.subjects.map(s => SUBJECT_LABEL[s.subject]).join(', ')}
+                {exam.total_max_marks != null && ` • Max ${exam.total_max_marks}`}
               </p>
             </div>
             <button onClick={() => setConfirmDeleteExam(true)}
@@ -166,7 +175,7 @@ export default function ExamDetail() {
             <StatCard label="Students" value={String(stats.total)} />
             <StatCard label="Class Average" value={stats.classAvg.toFixed(1)} />
             <StatCard label="Top Score" value={stats.topScore.toFixed(1)} />
-            <StatCard label="Subjects" value={examSubjects.length === 3 ? 'PCM' : examSubjects.map(s => s.charAt(0)).join('')} />
+            <StatCard label="Subjects" value={examSubjects.map(s => s.charAt(0)).join('')} />
           </div>
         )}
 
@@ -333,7 +342,7 @@ export default function ExamDetail() {
                             <td className="px-3 sm:px-5 py-2.5 text-right font-bold text-gray-900 dark:text-white">{r.total_net.toFixed(1)}</td>
                             <td className="px-2 sm:px-3 py-2.5">
                               <button
-                                onClick={() => openForStudent({ id: r.student_id, name: r.student_name, grade: exam.grade, enrollment_date: '', share_token: '' })}
+                                onClick={() => openForStudent(placeholderStudent(r.student_id, r.student_name, exam.grade))}
                                 className="text-xs text-brand-500 hover:text-brand-600 font-medium">
                                 Edit
                               </button>
@@ -380,7 +389,7 @@ export default function ExamDetail() {
                   <div className="flex items-center justify-between mb-5 p-3 bg-brand-50 dark:bg-brand-950/20 border border-brand-100 dark:border-brand-900 rounded-xl">
                     <div>
                       <p className="font-semibold text-brand-800 dark:text-brand-300">{selectedStudent.name}</p>
-                      <p className="text-xs text-brand-500">Grade {selectedStudent.grade}</p>
+                      <p className="text-xs text-brand-500">{GRADE_LABEL[selectedStudent.grade] ?? `Grade ${selectedStudent.grade}`}</p>
                     </div>
                     <button onClick={() => setSelectedStudent(null)} className="flex items-center gap-1 text-xs text-gray-400 hover:text-gray-600 dark:hover:text-gray-300">
                       <X size={12} /> Change
@@ -388,48 +397,51 @@ export default function ExamDetail() {
                   </div>
 
                   <div className="space-y-5">
-                    {examSubjects.map(subject => (
-                      <div key={subject} className="border border-gray-100 dark:border-gray-800 rounded-xl p-4">
-                        <p className="text-sm font-semibold mb-3" style={{ color: SUBJECT_COLORS[subject] }}>
-                          {SUBJECT_LABEL[subject]}
-                        </p>
-                        {isCBSE ? (
-                          <div>
-                            <label className="text-xs text-gray-500 dark:text-gray-400">Marks Obtained</label>
-                            <input type="number" step="0.5" min="0"
-                              value={marks[subject]?.positive_marks ?? 0}
-                              onChange={e => setMarks(m => ({ ...m, [subject]: { positive_marks: Number(e.target.value), negative_marks: 0 } }))}
-                              className="input mt-1" />
-                          </div>
-                        ) : (
-                          <div className="grid grid-cols-2 gap-3">
+                    {examSubjects.map(subject => {
+                      const max = maxMarksBySubject[subject]
+                      return (
+                        <div key={subject} className="border border-gray-100 dark:border-gray-800 rounded-xl p-4">
+                          <p className="text-sm font-semibold mb-3" style={{ color: SUBJECT_COLORS[subject] }}>
+                            {SUBJECT_LABEL[subject]}
+                          </p>
+                          {isCBSE ? (
                             <div>
-                              <label className="text-xs font-medium text-green-600 dark:text-green-400">
-                                +ve Marks{isJeeMain && <span className="text-gray-400 font-normal ml-1">(max 100)</span>}
-                              </label>
-                              <input type="number" step="0.5" min="0" max={isJeeMain ? 100 : undefined}
-                                value={marks[subject]?.positive_marks ?? 0}
-                                onChange={e => setMarks(m => ({ ...m, [subject]: { ...m[subject], positive_marks: Number(e.target.value) } }))}
-                                className={`input mt-1 ${isJeeMain && (marks[subject]?.positive_marks ?? 0) > 100 ? 'border-red-400 dark:border-red-500' : ''}`} />
-                            </div>
-                            <div>
-                              <label className="text-xs font-medium text-red-500 dark:text-red-400">-ve Marks</label>
+                              <label className="text-xs text-gray-500 dark:text-gray-400">Marks Obtained</label>
                               <input type="number" step="0.5" min="0"
-                                value={marks[subject]?.negative_marks ?? 0}
-                                onChange={e => setMarks(m => ({ ...m, [subject]: { ...m[subject], negative_marks: Number(e.target.value) } }))}
+                                value={marks[subject]?.positive_marks ?? 0}
+                                onChange={e => setMarks(m => ({ ...m, [subject]: { positive_marks: Number(e.target.value), negative_marks: 0 } }))}
                                 className="input mt-1" />
                             </div>
-                          </div>
-                        )}
-                        {!isCBSE && (
-                          <p className="text-xs text-gray-400 mt-2">
-                            Net = <span className="font-semibold text-gray-700 dark:text-gray-300">
-                              {((marks[subject]?.positive_marks ?? 0) - (marks[subject]?.negative_marks ?? 0)).toFixed(1)}
-                            </span>
-                          </p>
-                        )}
-                      </div>
-                    ))}
+                          ) : (
+                            <div className="grid grid-cols-2 gap-3">
+                              <div>
+                                <label className="text-xs font-medium text-green-600 dark:text-green-400">
+                                  +ve Marks{max != null && <span className="text-gray-400 font-normal ml-1">(max {max})</span>}
+                                </label>
+                                <input type="number" step="0.5" min="0" max={max ?? undefined}
+                                  value={marks[subject]?.positive_marks ?? 0}
+                                  onChange={e => setMarks(m => ({ ...m, [subject]: { ...m[subject], positive_marks: Number(e.target.value) } }))}
+                                  className={`input mt-1 ${max != null && (marks[subject]?.positive_marks ?? 0) > max ? 'border-red-400 dark:border-red-500' : ''}`} />
+                              </div>
+                              <div>
+                                <label className="text-xs font-medium text-red-500 dark:text-red-400">-ve Marks</label>
+                                <input type="number" step="0.5" min="0"
+                                  value={marks[subject]?.negative_marks ?? 0}
+                                  onChange={e => setMarks(m => ({ ...m, [subject]: { ...m[subject], negative_marks: Number(e.target.value) } }))}
+                                  className="input mt-1" />
+                              </div>
+                            </div>
+                          )}
+                          {!isCBSE && (
+                            <p className="text-xs text-gray-400 mt-2">
+                              Net = <span className="font-semibold text-gray-700 dark:text-gray-300">
+                                {((marks[subject]?.positive_marks ?? 0) - (marks[subject]?.negative_marks ?? 0)).toFixed(1)}
+                              </span>{max != null && ` / ${max}`}
+                            </p>
+                          )}
+                        </div>
+                      )
+                    })}
                   </div>
 
                   {!isCBSE && (
@@ -439,6 +451,7 @@ export default function ExamDetail() {
                         {examSubjects.reduce((sum, s) =>
                           sum + (marks[s]?.positive_marks ?? 0) - (marks[s]?.negative_marks ?? 0), 0
                         ).toFixed(1)}
+                        {exam.total_max_marks != null && ` / ${exam.total_max_marks}`}
                       </span>
                     </div>
                   )}
@@ -474,7 +487,7 @@ export default function ExamDetail() {
                       className="border border-gray-100 dark:border-gray-800 rounded-xl p-3 hover:bg-gray-50 dark:hover:bg-gray-800/40 transition-colors">
                       <div className="flex justify-between items-start">
                         <div className="flex-1 cursor-pointer"
-                          onClick={() => openForStudent({ id: r.student_id, name: r.student_name, grade: exam.grade, enrollment_date: '', share_token: '' })}>
+                          onClick={() => openForStudent(placeholderStudent(r.student_id, r.student_name, exam.grade))}>
                           <div className="flex justify-between">
                             <p className="text-sm font-semibold text-gray-900 dark:text-white">{r.student_name}</p>
                             <p className="text-sm font-bold text-brand-500">{r.total_net.toFixed(1)}</p>
@@ -505,12 +518,12 @@ export default function ExamDetail() {
       {showSearch && (
         <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50">
           <div className="card p-6 w-full max-w-md mx-4 shadow-2xl">
-            <h2 className="font-semibold text-gray-900 dark:text-white mb-3">Select Student — Grade {exam.grade}</h2>
+            <h2 className="font-semibold text-gray-900 dark:text-white mb-3">Select Student — {GRADE_LABEL[exam.grade] ?? `Grade ${exam.grade}`}</h2>
             <input autoFocus type="text" placeholder="Search by name…" value={search}
               onChange={e => setSearch(e.target.value)} className="input mb-3" />
             <div className="max-h-64 overflow-y-auto space-y-1">
               {students.length === 0 ? (
-                <p className="text-gray-400 text-sm text-center py-6">No students in Grade {exam.grade}</p>
+                <p className="text-gray-400 text-sm text-center py-6">No students in {GRADE_LABEL[exam.grade] ?? `Grade ${exam.grade}`}</p>
               ) : (
                 students.map(s => (
                   <button key={s.id} onClick={() => openForStudent(s)}
@@ -520,7 +533,7 @@ export default function ExamDetail() {
                       {results.find(r => r.student_id === s.id) && (
                         <span className="flex items-center gap-0.5 text-xs text-green-500 font-medium"><Check size={11} /> done</span>
                       )}
-                      <span className="text-xs text-gray-400">G{s.grade}</span>
+                      <span className="text-xs text-gray-400">#{s.id}</span>
                     </span>
                   </button>
                 ))

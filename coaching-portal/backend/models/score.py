@@ -1,8 +1,9 @@
 import os
 from datetime import datetime
-from sqlalchemy import Computed, DateTime, Enum, ForeignKey, Integer, Numeric, UniqueConstraint, func
+from sqlalchemy import Computed, DateTime, ForeignKey, Integer, Numeric, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from database import Base
+from models.enums import SUBJECT_ENUM
 
 # SQLite (used in tests) doesn't support persisted computed columns.
 # We detect the DB dialect and use a plain column + property for SQLite.
@@ -28,9 +29,7 @@ class StudentExamScore(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     student_id: Mapped[int] = mapped_column(Integer, ForeignKey("students.id"), nullable=False)
     exam_id: Mapped[int] = mapped_column(Integer, ForeignKey("exams.id"), nullable=False)
-    subject: Mapped[str] = mapped_column(
-        Enum("PHYSICS", "CHEMISTRY", "MATHEMATICS", name="subject_enum"), nullable=False
-    )
+    subject: Mapped[str] = mapped_column(SUBJECT_ENUM, nullable=False)
     positive_marks: Mapped[float] = mapped_column(Numeric(7, 2), nullable=False, default=0)
     negative_marks: Mapped[float] = mapped_column(Numeric(7, 2), nullable=False, default=0)
     net_marks: Mapped[float] = _net_col()

@@ -4,12 +4,13 @@ import type { Role } from '../types'
 
 interface Props {
   children: React.ReactNode
-  requiredRole: Role
+  requiredRole: Role | Role[]
 }
 
 export default function ProtectedRoute({ children, requiredRole }: Props) {
   const { token, role } = useAuth()
-  if (!token || role !== requiredRole) {
+  const allowed = Array.isArray(requiredRole) ? requiredRole : [requiredRole]
+  if (!token || !role || !allowed.includes(role)) {
     return <Navigate to="/login" replace />
   }
   return <>{children}</>

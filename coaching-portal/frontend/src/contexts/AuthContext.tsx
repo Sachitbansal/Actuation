@@ -1,14 +1,13 @@
-import { createContext, useContext, useState, useEffect, type ReactNode } from 'react'
+import { createContext, useContext, useState, type ReactNode } from 'react'
 import type { Role } from '../types'
 
 interface AuthState {
   token: string | null
   role: Role | null
-  studentId: number | null
 }
 
 interface AuthContextValue extends AuthState {
-  login: (token: string, role: Role, studentId: number | null) => void
+  login: (token: string, role: Role) => void
   logout: () => void
 }
 
@@ -18,21 +17,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [auth, setAuth] = useState<AuthState>(() => ({
     token: localStorage.getItem('token'),
     role: (localStorage.getItem('role') as Role | null),
-    studentId: localStorage.getItem('studentId') ? Number(localStorage.getItem('studentId')) : null,
   }))
 
-  const login = (token: string, role: Role, studentId: number | null) => {
+  const login = (token: string, role: Role) => {
     localStorage.setItem('token', token)
     localStorage.setItem('role', role)
-    if (studentId != null) localStorage.setItem('studentId', String(studentId))
-    setAuth({ token, role, studentId })
+    setAuth({ token, role })
   }
 
   const logout = () => {
     localStorage.removeItem('token')
     localStorage.removeItem('role')
-    localStorage.removeItem('studentId')
-    setAuth({ token: null, role: null, studentId: null })
+    setAuth({ token: null, role: null })
   }
 
   return (

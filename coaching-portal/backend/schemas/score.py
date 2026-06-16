@@ -6,13 +6,13 @@ from .exam import ExamOut
 
 class ScoreCreate(BaseModel):
     exam_id: int
-    subject: Literal["PHYSICS", "CHEMISTRY", "MATHEMATICS"]
+    subject: Literal["PHYSICS", "CHEMISTRY", "MATHEMATICS", "BIOLOGY", "SCIENCE"]
     positive_marks: float
     negative_marks: float = 0.0
 
 
 class SubjectEntry(BaseModel):
-    subject: Literal["PHYSICS", "CHEMISTRY", "MATHEMATICS"]
+    subject: Literal["PHYSICS", "CHEMISTRY", "MATHEMATICS", "BIOLOGY", "SCIENCE"]
     positive_marks: float
     negative_marks: float = 0.0
 

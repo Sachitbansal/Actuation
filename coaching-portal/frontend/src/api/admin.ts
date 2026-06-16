@@ -1,5 +1,5 @@
 import client from './client'
-import type { Student, Exam, ExamScoreGroup, RankingEntryAdmin, StudentExamResult } from '../types'
+import type { Student, Exam, ExamScoreGroup, RankingEntryAdmin, StudentExamResult, ExamSubjectInfo } from '../types'
 
 export const getStudents = (grade?: number, search?: string) =>
   client.get<Student[]>('/admin/students', {
@@ -10,17 +10,14 @@ export const getStudent = (id: number) =>
   client.get<Student>(`/admin/students/${id}`).then((r) => r.data)
 
 export const createStudent = (data: {
-  name: string; grade: number; username: string; password: string; enrollment_date?: string
+  name: string; grade: number; enrollment_date?: string; teacher_id?: number | null
 }) => client.post<Student>('/admin/students', data).then((r) => r.data)
 
-export const updateStudent = (id: number, data: { name?: string; grade?: number }) =>
+export const updateStudent = (id: number, data: { name?: string; grade?: number; teacher_id?: number | null }) =>
   client.patch<Student>(`/admin/students/${id}`, data).then((r) => r.data)
 
 export const deleteStudent = (id: number) =>
   client.delete(`/admin/students/${id}`)
-
-export const changeStudentPassword = (id: number, newPassword: string) =>
-  client.put(`/admin/students/${id}/password`, { new_password: newPassword })
 
 export const getStudentScores = (id: number, category?: string) =>
   client.get<ExamScoreGroup[]>(`/admin/students/${id}/scores`, {
@@ -36,7 +33,7 @@ export const getExam = (id: number) =>
   client.get<Exam>(`/admin/exams/${id}`).then((r) => r.data)
 
 export const createExam = (data: {
-  title: string; exam_date: string; category: string; grade: number; subjects: string
+  title: string; exam_date: string; category: string; grade: number; subjects: ExamSubjectInfo[]
 }) => client.post<Exam>('/admin/exams', data).then((r) => r.data)
 
 export const getExamResults = (examId: number) =>

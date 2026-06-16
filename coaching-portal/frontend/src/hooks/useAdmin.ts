@@ -41,7 +41,7 @@ export const useCreateStudent = () => {
 export const useUpdateStudent = (id: number) => {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (data: { name?: string; grade?: number }) => adminApi.updateStudent(id, data),
+    mutationFn: (data: { name?: string; grade?: number; teacher_id?: number | null }) => adminApi.updateStudent(id, data),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['students'] })
       qc.invalidateQueries({ queryKey: ['student', id] })
@@ -49,10 +49,13 @@ export const useUpdateStudent = (id: number) => {
   })
 }
 
-export const useChangeStudentPassword = (id: number) =>
-  useMutation({
-    mutationFn: (newPassword: string) => adminApi.changeStudentPassword(id, newPassword),
+export const useDeleteStudent = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: adminApi.deleteStudent,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['students'] }),
   })
+}
 
 export const useCreateExam = () => {
   const qc = useQueryClient()

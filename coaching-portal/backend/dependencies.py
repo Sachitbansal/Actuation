@@ -20,16 +20,16 @@ async def get_current_admin(
     db: AsyncSession = Depends(get_db),
 ) -> dict:
     payload = _extract_payload(credentials)
-    if payload.get("role") != "admin":
+    if payload.get("role") not in ("admin", "super_admin"):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Admin access required")
     return payload
 
 
-async def get_current_student(
+async def get_current_super_admin(
     credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
     payload = _extract_payload(credentials)
-    if payload.get("role") != "student":
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Student access required")
+    if payload.get("role") != "super_admin":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Super admin access required")
     return payload

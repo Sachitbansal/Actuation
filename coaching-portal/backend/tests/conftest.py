@@ -69,28 +69,18 @@ async def admin_token(client: AsyncClient):
         from crud.user import create_user
         await create_user(session, username, "adminpass", "admin")
         await session.commit()
-    resp = await client.post("/api/v1/auth/admin/login", json={"username": username, "password": "adminpass"})
+    resp = await client.post("/api/v1/auth/login", json={"username": username, "password": "adminpass"})
     assert resp.status_code == 200
     return resp.json()["access_token"]
 
 
 @pytest_asyncio.fixture
-async def student_token(client: AsyncClient):
-    import uuid
-    from datetime import date
-    from models import Student
-    from crud.user import create_user
-
-    username = f"student_{_uuid.uuid4().hex[:8]}"
+async def super_admin_token(client: AsyncClient):
+    username = f"super_{_uuid.uuid4().hex[:8]}"
     async with TestSessionLocal() as session:
-        student = Student(name="Test Student", grade=11, enrollment_date=date.today(), share_token=uuid.uuid4())
-        session.add(student)
-        await session.flush()
-        await create_user(session, username, "stupass", "student", student.id)
+        from crud.user import create_user
+        await create_user(session, username, "superpass", "super_admin")
         await session.commit()
-        student_id = student.id
-
-    resp = await client.post("/api/v1/auth/student/login", json={"username": username, "password": "stupass"})
+    resp = await client.post("/api/v1/auth/login", json={"username": username, "password": "superpass"})
     assert resp.status_code == 200
-    data = resp.json()
-    return {"token": data["access_token"], "student_id": data["student_id"]}
+    return resp.json()["access_token"]

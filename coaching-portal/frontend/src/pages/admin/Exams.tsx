@@ -3,26 +3,56 @@ import { Link } from 'react-router-dom'
 import { Search, X, ClipboardList, ChevronRight } from 'lucide-react'
 import Navbar from '../../components/Navbar'
 import { useExams, useCreateExam } from '../../hooks/useAdmin'
-import type { Category } from '../../types'
-import { CATEGORY_LABEL } from '../../types'
+import type { Category, Subject, ExamSubjectInfo } from '../../types'
+import { CATEGORY_LABEL, SUBJECT_LABEL, GRADES, GRADE_LABEL } from '../../types'
 
-const GRADES = [8, 9, 10, 11, 12]
-const CATEGORIES: Category[] = ['CBSE', 'JEE_MAIN', 'JEE_ADV']
-const ALL_SUBJECTS = 'PHYSICS,CHEMISTRY,MATHEMATICS'
-const SUBJECT_OPTIONS = ['PHYSICS', 'CHEMISTRY', 'MATHEMATICS']
+const CATEGORIES: Category[] = ['CBSE', 'JEE_MAIN', 'JEE_ADV', 'NEET']
+
+const CATEGORY_SUBJECT_DEFAULTS: Record<string, { subject: Subject; defaultMax: number }[]> = {
+  JEE_MAIN: [
+    { subject: 'PHYSICS', defaultMax: 100 },
+    { subject: 'CHEMISTRY', defaultMax: 100 },
+    { subject: 'MATHEMATICS', defaultMax: 100 },
+  ],
+  JEE_ADV: [
+    { subject: 'PHYSICS', defaultMax: 100 },
+    { subject: 'CHEMISTRY', defaultMax: 100 },
+    { subject: 'MATHEMATICS', defaultMax: 100 },
+  ],
+  NEET: [
+    { subject: 'PHYSICS', defaultMax: 180 },
+    { subject: 'CHEMISTRY', defaultMax: 180 },
+    { subject: 'BIOLOGY', defaultMax: 180 },
+  ],
+}
+
+const CBSE_SUBJECTS: Subject[] = ['MATHEMATICS', 'SCIENCE']
 
 interface CreateForm {
   title: string
   exam_date: string
   category: Category
   grade: number
-  selectedSubjects: string[]
+  cbseSubject: Subject
+  subjectMarks: Record<string, number>
 }
 
 const catBadge: Record<string, string> = {
   CBSE: 'bg-green-100 dark:bg-green-950/40 text-green-700 dark:text-green-400',
   JEE_MAIN: 'bg-blue-100 dark:bg-blue-950/40 text-blue-700 dark:text-blue-400',
   JEE_ADV: 'bg-purple-100 dark:bg-purple-950/40 text-purple-700 dark:text-purple-400',
+  NEET: 'bg-rose-100 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400',
+}
+
+const defaultFormForCategory = (category: Category): Pick<CreateForm, 'cbseSubject' | 'subjectMarks'> => {
+  if (category === 'CBSE') {
+    return { cbseSubject: 'MATHEMATICS', subjectMarks: {} }
+  }
+  const subjects = CATEGORY_SUBJECT_DEFAULTS[category] ?? []
+  return {
+    cbseSubject: 'MATHEMATICS',
+    subjectMarks: Object.fromEntries(subjects.map(s => [s.subject, s.defaultMax])),
+  }
 }
 
 export default function AdminExams() {
@@ -39,38 +69,40 @@ export default function AdminExams() {
   const [showModal, setShowModal] = useState(false)
   const [form, setForm] = useState<CreateForm>({
     title: '', exam_date: '', category: 'JEE_MAIN', grade: 11,
-    selectedSubjects: ['PHYSICS', 'CHEMISTRY', 'MATHEMATICS'],
+    ...defaultFormForCategory('JEE_MAIN'),
   })
   const [error, setError] = useState('')
 
   const isCBSE = form.category === 'CBSE'
 
-  const toggleSubject = (s: string) => {
-    setForm(f => ({
-      ...f,
-      selectedSubjects: f.selectedSubjects.includes(s)
-        ? f.selectedSubjects.filter(x => x !== s)
-        : [...f.selectedSubjects, s],
-    }))
+  const handleCategoryChange = (c: Category) => {
+    setForm(f => ({ ...f, category: c, ...defaultFormForCategory(c) }))
   }
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault()
     setError('')
-    if (isCBSE && form.selectedSubjects.length === 0) {
-      setError('Select at least one subject')
-      return
+
+    let subjects: ExamSubjectInfo[]
+    if (isCBSE) {
+      subjects = [{ subject: form.cbseSubject, max_marks: null }]
+    } else {
+      subjects = Object.entries(form.subjectMarks).map(([subject, max_marks]) => ({
+        subject: subject as Subject,
+        max_marks,
+      }))
     }
+
     try {
       await createMutation.mutateAsync({
         title: form.title,
         exam_date: form.exam_date,
         category: form.category,
         grade: form.grade,
-        subjects: isCBSE ? form.selectedSubjects.join(',') : ALL_SUBJECTS,
+        subjects,
       })
       setShowModal(false)
-      setForm({ title: '', exam_date: '', category: 'JEE_MAIN', grade: 11, selectedSubjects: ['PHYSICS', 'CHEMISTRY', 'MATHEMATICS'] })
+      setForm({ title: '', exam_date: '', category: 'JEE_MAIN', grade: 11, ...defaultFormForCategory('JEE_MAIN') })
     } catch {
       setError('Failed to create exam')
     }
@@ -120,7 +152,7 @@ export default function AdminExams() {
             {GRADES.map(g => (
               <button key={g} onClick={() => setFilterGrade(g)}
                 className={`px-3 py-1 rounded-full text-xs font-medium transition-colors ${filterGrade === g ? 'tab-active' : 'tab-inactive'}`}>
-                G{g}
+                {GRADE_LABEL[g]}
               </button>
             ))}
           </div>
@@ -164,9 +196,10 @@ export default function AdminExams() {
                     {exam.title}
                   </p>
                   <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
-                    Grade {exam.grade} &bull;{' '}
+                    {GRADE_LABEL[exam.grade] ?? `Grade ${exam.grade}`} &bull;{' '}
                     {new Date(exam.exam_date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
-                    {exam.category === 'CBSE' && ` • ${exam.subjects.split(',').map(s => s.charAt(0) + s.slice(1).toLowerCase()).join(', ')}`}
+                    {' • '}{exam.subjects.map(s => SUBJECT_LABEL[s.subject]).join(', ')}
+                    {exam.total_max_marks != null && ` • Max ${exam.total_max_marks}`}
                   </p>
                 </div>
                 <div className="flex items-center gap-3 ml-4 shrink-0">
@@ -184,7 +217,7 @@ export default function AdminExams() {
       {/* Create Modal */}
       {showModal && (
         <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50">
-          <div className="card p-6 w-full max-w-md mx-4 shadow-2xl">
+          <div className="card p-6 w-full max-w-md mx-4 shadow-2xl max-h-[90vh] overflow-y-auto">
             <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">New Exam</h2>
             <form onSubmit={handleCreate} className="space-y-4">
               <div>
@@ -205,20 +238,17 @@ export default function AdminExams() {
                   <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1.5">Grade</label>
                   <select value={form.grade} onChange={e => setForm({ ...form, grade: Number(e.target.value) })}
                     className="input">
-                    {GRADES.map(g => <option key={g} value={g}>Grade {g}</option>)}
+                    {GRADES.map(g => <option key={g} value={g}>{GRADE_LABEL[g]}</option>)}
                   </select>
                 </div>
               </div>
 
               <div>
                 <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1.5">Exam Type</label>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-4 gap-2">
                   {CATEGORIES.map(c => (
                     <button key={c} type="button"
-                      onClick={() => setForm({
-                        ...form, category: c,
-                        selectedSubjects: c === 'CBSE' ? [] : ['PHYSICS', 'CHEMISTRY', 'MATHEMATICS'],
-                      })}
+                      onClick={() => handleCategoryChange(c)}
                       className={`py-2 text-xs font-semibold rounded-xl border transition-colors ${
                         form.category === c
                           ? 'bg-brand-500 text-white border-brand-500'
@@ -230,19 +260,34 @@ export default function AdminExams() {
                 </div>
               </div>
 
-              {isCBSE && (
+              {isCBSE ? (
                 <div>
-                  <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1.5">Subjects in this exam</label>
+                  <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1.5">Subject</label>
                   <div className="flex gap-2">
-                    {SUBJECT_OPTIONS.map(s => (
-                      <button key={s} type="button" onClick={() => toggleSubject(s)}
+                    {CBSE_SUBJECTS.map(s => (
+                      <button key={s} type="button" onClick={() => setForm({ ...form, cbseSubject: s })}
                         className={`flex-1 py-2 text-xs font-semibold rounded-xl border transition-colors ${
-                          form.selectedSubjects.includes(s)
+                          form.cbseSubject === s
                             ? 'bg-brand-500 text-white border-brand-500'
                             : 'border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800'
                         }`}>
-                        {s.charAt(0) + s.slice(1, 4).toLowerCase()}
+                        {SUBJECT_LABEL[s]}
                       </button>
+                    ))}
+                  </div>
+                  <p className="text-xs text-gray-400 dark:text-gray-500 mt-1.5">Obtained marks only — no max marks for CBSE.</p>
+                </div>
+              ) : (
+                <div>
+                  <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1.5">Max Marks per Subject</label>
+                  <div className="space-y-2">
+                    {Object.keys(form.subjectMarks).map(subject => (
+                      <div key={subject} className="flex items-center gap-2">
+                        <span className="text-sm text-gray-700 dark:text-gray-300 w-24">{SUBJECT_LABEL[subject as Subject]}</span>
+                        <input type="number" min={1} required value={form.subjectMarks[subject]}
+                          onChange={e => setForm({ ...form, subjectMarks: { ...form.subjectMarks, [subject]: Number(e.target.value) } })}
+                          className="input" />
+                      </div>
                     ))}
                   </div>
                 </div>
